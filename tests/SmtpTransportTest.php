@@ -172,6 +172,21 @@ final class SmtpTransportTest extends TestCase
         self::assertStringNotContainsString(self::PASSWORD, (string) $error);
     }
 
+    public function testAServerThatQuotesTheLoginItWasSentDoesNotGetItIntoTheError(): void
+    {
+        $this->server = new FakeSmtpServer($this->loop);
+        $login = base64_encode("\0api_token\0" . self::PASSWORD);
+        $this->server->authReply = "500 5.5.1 Command unrecognized: \"AUTH PLAIN {$login}\"";
+        $transport = $this->transport('none');
+        [$message, $mime] = $this->message();
+
+        $error = $this->failure(static fn() => $transport->send($message, $mime));
+
+        self::assertSame("AUTH PLAIN {$login}", $this->server->commands[1]);
+        self::assertStringContainsString('Command unrecognized', $error->reason);
+        self::assertStringNotContainsString($login, (string) $error);
+    }
+
     public function testAuthThatIsNotOfferedFailsClearly(): void
     {
         $this->server = new FakeSmtpServer($this->loop);

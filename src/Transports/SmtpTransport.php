@@ -297,6 +297,10 @@ final class SmtpTransport implements Transport
      */
     private function scrub(string $text): string
     {
+        if ($this->username !== null && $this->password !== null) {
+            // As AUTH PLAIN sends them, which a server that does not know the command may quote.
+            $text = str_replace(base64_encode("\0" . $this->username . "\0" . $this->password), '[hidden]', $text);
+        }
         foreach ([$this->password, $this->username] as $secret) {
             if ($secret === null || $secret === '') {
                 continue;
